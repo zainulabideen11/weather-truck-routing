@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { HeatmapData, RouteOption } from './api'
 import { clock, duration } from './format'
 import { buildField } from './heatmapField'
-import { buildTrack } from './track'
+import { buildTrack, checkpointAt, headsWest } from './track'
 
 const nodes: [number, number][] = []
 for (let row = 156; row <= 164; row++) for (let col = -404; col <= -396; col++) nodes.push([row / 4, col / 4])
@@ -48,6 +48,22 @@ describe('truck track', () => {
     expect(position(Date.parse(at(1)))[0]).toBeCloseTo(-99)
     expect(position(Date.parse('2026-01-05T02:30:00Z'))[0]).toBeCloseTo(-98.5)
     expect(position(Date.parse(at(9)))[0]).toBe(-98)
+  })
+
+  it('names the nearest checkpoint until arrival', () => {
+    expect(checkpointAt(route, Date.parse(at(0)))?.mile).toBe(0)
+    expect(checkpointAt(route, Date.parse(at(2)))?.mile).toBe(50)
+    expect(checkpointAt(route, Date.parse(at(4)))?.mile).toBe(100)
+    expect(checkpointAt(route, Date.parse(at(5)))).toBeNull()
+  })
+})
+
+describe('truck direction', () => {
+  const between = (...lons: number[]) => ({ checkpoints: lons.map((lon) => ({ lon })) }) as unknown as RouteOption
+
+  it('faces the destination, whatever the bends between', () => {
+    expect(headsWest(between(-88, -86, -105))).toBe(true)
+    expect(headsWest(between(-105, -106, -88))).toBe(false)
   })
 })
 

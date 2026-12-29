@@ -65,6 +65,7 @@ it up on Render. It also runs as a Hugging Face Docker Space with `app_port: 800
 
 ## Limits
 
+- Place search covers the US, Canada and Mexico. The via-point cities for long trips are all in the US.
 - ETAs are driving time only, without hours-of-service breaks.
 - The public Valhalla server rejects requests over 1,500 km. Longer trips are traced on OSRM, then cut into
   legs that are each routed for a truck.

@@ -4,11 +4,11 @@ import type { CanvasSource, ExpressionSpecification, MapLayerMouseEvent } from '
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import type { Checkpoint, HeatmapData, Layer, Plan } from '../lib/api'
+import type { Checkpoint, HeatmapData, Layer, Plan, TripInput } from '../lib/api'
 import { clock, duration } from '../lib/format'
 import { buildField } from '../lib/heatmapField'
 import { LEVELS, describeCause } from '../lib/risk'
-import { buildTrack, labelPoint } from '../lib/track'
+import { buildTrack, headsWest, labelPoint } from '../lib/track'
 
 // Vite has to bundle the worker itself: MapLibre looks for it next to its own file.
 setWorkerUrl(workerUrl)
@@ -24,6 +24,7 @@ const LEVEL_COLOR = [
 
 interface Props {
   plan: Plan | null
+  trip: TripInput | null
   selectedId: number
   focused: number | null
   heatmap: HeatmapData | null
@@ -33,7 +34,7 @@ interface Props {
   onFocus: (checkpoint: number) => void
 }
 
-export function RouteMap({ plan, selectedId, focused, heatmap, layer, hour, onSelect, onFocus }: Props) {
+export function RouteMap({ plan, trip, selectedId, focused, heatmap, layer, hour, onSelect, onFocus }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibre | null>(null) // set once its style has loaded
   const selected = plan?.routes[selectedId] ?? null
@@ -95,9 +96,9 @@ export function RouteMap({ plan, selectedId, focused, heatmap, layer, hour, onSe
     for (const route of routes) {
       for (const segment of route.segments) for (const point of segment.coordinates) bounds.extend(point)
     }
-    // Leave room for the labels above and the forecast bar below.
-    const side = map.getContainer().clientWidth < 600 ? 28 : 60
-    map.fitBounds(bounds, { padding: { top: 60, right: side, left: side, bottom: 200 }, duration: 800 })
+    // Leave room for the labels around the routes and the forecast bar below.
+    const side = map.getContainer().clientWidth < 600 ? 64 : 110
+    map.fitBounds(bounds, { padding: { top: 60, right: side, left: side, bottom: 230 }, duration: 800 })
   }, [map, plan])
 
   // The selected route is drawn on top, cased and wider.
@@ -130,6 +131,18 @@ export function RouteMap({ plan, selectedId, focused, heatmap, layer, hour, onSe
     ]
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe())
   }, [map, onSelect, onFocus])
+
+  // Where the trip starts and ends.
+  useEffect(() => {
+    if (!map || !plan || !trip) return
+    const { checkpoints } = plan.routes[0]
+    const markers = [
+      endMarker('Start', trip.origin.label, checkpoints[0]),
+      endMarker('End', trip.destination.label, checkpoints[checkpoints.length - 1]),
+    ]
+    markers.forEach((marker) => marker.addTo(map))
+    return () => markers.forEach((marker) => marker.remove())
+  }, [map, plan, trip])
 
   // A label on each route, where it is furthest from the others.
   useEffect(() => {
@@ -220,9 +233,10 @@ export function RouteMap({ plan, selectedId, focused, heatmap, layer, hour, onSe
   const position = useMemo(() => (selected ? buildTrack(selected) : null), [selected])
   const truck = useRef<Marker | null>(null)
   useEffect(() => {
-    if (!map || !position) return
+    if (!map || !position || !selected) return
     const element = document.createElement('div')
-    element.className = 'truck'
+    // The icon is drawn facing right. It keeps facing the destination on every bend.
+    element.className = headsWest(selected) ? 'truck west' : 'truck'
     element.title = 'Your truck at this hour'
     element.innerHTML =
       '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M2 6h12v10H2zM15 9h4l3 4v3h-7z"/><circle cx="7" cy="17.5" r="2.2" fill="currentColor" stroke="#063d4a"/><circle cx="17.5" cy="17.5" r="2.2" fill="currentColor" stroke="#063d4a"/></svg>'
@@ -231,7 +245,7 @@ export function RouteMap({ plan, selectedId, focused, heatmap, layer, hour, onSe
       truck.current?.remove()
       truck.current = null
     }
-  }, [map, position])
+  }, [map, position, selected])
 
   useEffect(() => {
     if (plan && position) truck.current?.setLngLat(position(Date.parse(plan.departure) + hour * 3_600_000))
@@ -299,6 +313,20 @@ function addRouteLayers(map: MapLibre) {
       'circle-stroke-width': 2,
     },
   })
+}
+
+function endMarker(role: 'Start' | 'End', place: string, { lon, lat }: Checkpoint): Marker {
+  const element = document.createElement('div')
+  element.className = `trip-end ${role.toLowerCase()}`
+  const label = document.createElement('p')
+  const tag = document.createElement('b')
+  tag.textContent = role
+  const name = document.createElement('span')
+  name.textContent = place.split(',')[0]
+  label.append(tag, name)
+  element.append(label)
+  // The dot at the top of the element sits on the place itself.
+  return new Marker({ element, anchor: 'top', offset: [0, -10] }).setLngLat([lon, lat])
 }
 
 function checkpointCard(checkpoint: Checkpoint, timeZone: string): HTMLElement {

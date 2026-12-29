@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { Layer, Plan } from '../lib/api'
+import type { Layer, Plan, RouteOption } from '../lib/api'
 import { clock } from '../lib/format'
-import { LEVELS } from '../lib/risk'
+import { LEVELS, describeCause } from '../lib/risk'
+import { checkpointAt } from '../lib/track'
 
 const HOURS = 48
 const PLAY_SECONDS = 20 // time to play the full range
@@ -15,6 +16,7 @@ const LAYERS: { id: Layer; label: string }[] = [
 
 interface Props {
   plan: Plan
+  route: RouteOption // the selected one, which the truck drives
   ready: boolean
   error: string | null
   layer: Layer
@@ -24,7 +26,7 @@ interface Props {
   onRetry: () => void
 }
 
-export function ForecastBar({ plan, ready, error, layer, hour, onLayer, onHour, onRetry }: Props) {
+export function ForecastBar({ plan, route, ready, error, layer, hour, onLayer, onHour, onRetry }: Props) {
   const [playing, setPlaying] = useState(false)
   const current = useRef(hour)
 
@@ -59,6 +61,7 @@ export function ForecastBar({ plan, ready, error, layer, hour, onLayer, onHour, 
   }
 
   const moment = Date.parse(plan.departure) + hour * 3_600_000
+  const here = checkpointAt(route, moment)
   const running = playing && ready
   return (
     <section className="forecast" aria-label="Forecast along the route">
@@ -76,6 +79,16 @@ export function ForecastBar({ plan, ready, error, layer, hour, onLayer, onHour, 
           ))}
         </fieldset>
       </div>
+      <p className="here">
+        {here ? (
+          <>
+            <i style={{ background: LEVELS[here.level].color }} />
+            Truck near mile {Math.round(here.mile)}: <b>{LEVELS[here.level].name} risk</b>. {describeCause(here)}.
+          </>
+        ) : (
+          'The truck has arrived. The map still shows the weather on the roads.'
+        )}
+      </p>
       <div className="slider">
         <button type="button" className="play" disabled={!ready} onClick={togglePlay} aria-label={running ? 'Pause' : 'Play forecast'}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

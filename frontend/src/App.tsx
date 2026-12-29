@@ -11,6 +11,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export function App() {
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [trip, setTrip] = useState<TripInput | null>(null) // the trip that the plan answers
   const [planning, setPlanning] = useState(false)
   const [planError, setPlanError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState(0)
@@ -33,6 +34,7 @@ export function App() {
     try {
       const next = await planTrip(trip, request.signal)
       setPlan(next)
+      setTrip(trip)
       setHeatmap(null)
       setHeatmapError(null)
       setHour(0)
@@ -84,6 +86,7 @@ export function App() {
       <main className="stage">
         <RouteMap
           plan={plan}
+          trip={trip}
           selectedId={selectedId}
           focused={focused}
           heatmap={heatmap}
@@ -95,6 +98,7 @@ export function App() {
         {plan && (
           <ForecastBar
             plan={plan}
+            route={plan.routes[selectedId]}
             ready={heatmap !== null}
             error={heatmapError}
             layer={layer}

@@ -1,4 +1,4 @@
-import type { RouteOption } from './api'
+import type { Checkpoint, RouteOption } from './api'
 
 type LonLat = [number, number]
 
@@ -36,6 +36,18 @@ export function buildTrack(route: RouteOption): (time: number) => LonLat {
       line[low][1] + (line[high][1] - line[low][1]) * t,
     ]
   }
+}
+
+/** The checkpoint the truck is closest to at a time, or null once it has arrived. */
+export function checkpointAt({ checkpoints }: RouteOption, time: number): Checkpoint | null {
+  if (time > Date.parse(checkpoints[checkpoints.length - 1].eta)) return null
+  const wait = (c: Checkpoint) => Math.abs(Date.parse(c.eta) - time)
+  return checkpoints.reduce((best, c) => (wait(c) < wait(best) ? c : best))
+}
+
+/** Whether the destination lies west of the origin. */
+export function headsWest({ checkpoints }: RouteOption): boolean {
+  return checkpoints[checkpoints.length - 1].lon < checkpoints[0].lon
 }
 
 /** The checkpoint furthest from every other route: where this route's label is unambiguous. */
