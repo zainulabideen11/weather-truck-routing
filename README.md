@@ -3,6 +3,8 @@
 A React + Django app that compares truck routes by the weather the driver will meet at each point, at the
 time they get there, and recommends one.
 
+**Live app:** https://zainulabideen041-weather-truck-routing.hf.space
+
 ## Run it
 
 Needs Python 3.12+ and Node 22+. No API keys and no database.
@@ -23,7 +25,8 @@ npm run dev
 Tests (no network needed): `python manage.py test` in `backend`, `npm test` in `frontend`.
 
 **Deploy:** the `Dockerfile` builds the frontend and serves it from Django as one service. `render.yaml` sets
-it up on Render. Elsewhere, set `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`.
+it up on Render. It also runs as a Hugging Face Docker Space with `app_port: 8000`. Elsewhere, set
+`DJANGO_ALLOWED_HOSTS`.
 
 ## How it works
 

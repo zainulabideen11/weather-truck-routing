@@ -16,8 +16,10 @@ if not SECRET_KEY:
     SECRET_KEY = "development-only"
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-if render_host := os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
-    ALLOWED_HOSTS.append(render_host)
+# The public address, as Render and Hugging Face Spaces each provide it.
+for variable in ("RENDER_EXTERNAL_HOSTNAME", "SPACE_HOST"):
+    if host := os.environ.get(variable):
+        ALLOWED_HOSTS += host.split(",")
 
 INSTALLED_APPS = ["django.contrib.staticfiles", "rest_framework", "planner"]
 MIDDLEWARE = [
